@@ -15,7 +15,12 @@ from background import (
 )
 from cron import consume_cron_queue
 from tools.handlers import todo_update_reminder
-from memory import consolidate_memories, extract_memories, load_memories
+from memory import (
+    consolidate_memories,
+    extract_memories,
+    load_memories,
+    should_extract_memories,
+)
 from history import (
     compact_history,
     estimate_size,
@@ -39,6 +44,13 @@ def agent_loop(messages: list, tracker):
 
     global rounds_since_todo
 
+    system = get_system_prompt()
+
+    memories_content = load_memories(messages, tracker=tracker)
+    if memories_content:
+        system += "\n\n" + memories_content
+        log.magenta(f"[🔖 Load memories]", memories_content)
+
     for step in range(MAX_AGENT_STEPS):
 
         # consume cron job
@@ -56,13 +68,6 @@ def agent_loop(messages: list, tracker):
         if bg_notification:
             messages.append({"role": "user", "content": "\n\n".join(bg_notification)})
             log.green(f"[Inject]: {len(bg_notification)} background result in messages")
-
-        system = get_system_prompt()
-
-        memories_content = load_memories(messages, tracker=tracker)
-        if memories_content:
-            system += "\n\n" + memories_content
-            log.magenta(f"[🔖 Load memories]", memories_content)
 
         todo_remainder = todo_update_reminder(rounds_since_todo, TODO_REMINDER_ROUNDS)
         if todo_remainder:
@@ -149,7 +154,8 @@ def agent_loop(messages: list, tracker):
         messages.append(assistant_message_dict(assistant))
         rounds_since_todo += 1
         if not assistant.tool_calls:
-            extract_memories(pre_compress, tracker=tracker)
+            if should_extract_memories(pre_compress):
+                extract_memories(pre_compress, tracker=tracker)
             consolidate_memories(tracker=tracker)
             force = trigger_hooks("Stop", messages)
             if force:

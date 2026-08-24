@@ -250,3 +250,14 @@ def consolidate_memories(tracker):
 
     except Exception:
         pass
+
+
+def should_extract_memories(messages: list) -> bool:
+    for message in reversed(messages):
+        if message.get("role") != "user":
+            continue
+        content = message.get("content", "")
+        if not isinstance(content, str):
+            return False
+        return content.strip().lower().startswith(("remember:", "记住："))
+    return False
