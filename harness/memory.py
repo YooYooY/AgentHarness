@@ -3,6 +3,7 @@ import re
 import time
 from config import (
     CONSOLIDATE_THRESHOLD,
+    MEMORY_CONSOLIDATE_MAX_TOKENS,
     MEMORY_DIR,
     MEMORY_EXTRACT_MAX_TOKENS,
     MEMORY_INDEX,
@@ -223,7 +224,9 @@ def consolidate_memories(tracker):
     )
     try:
         response = client.chat.completions.create(
-            model=MODEL_ID, messages=[{"role": "user", "content": prompt}]
+            model=MODEL_ID,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=MEMORY_CONSOLIDATE_MAX_TOKENS,
         )
         tracker.record(response, "memory_consolidate")
         text = llm_text(response)

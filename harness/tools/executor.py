@@ -60,7 +60,7 @@ def run_spawn_subagent(description: str, tracker=None):
                 )
                 continue
             output = (
-                execute_tool(name, args)
+                execute_tool(name, args, tracker=tracker)
                 if name in TOOL_HANDLERS
                 else f"UNKNOW TOOL: {name}"
             )
