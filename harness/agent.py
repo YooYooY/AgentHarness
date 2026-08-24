@@ -4,6 +4,7 @@ from config import (
     CONTINUATION_PROMPT,
     DEFAULT_MAX_TOKENS,
     ESCALATE_MAX_TOKENS,
+    MAX_AGENT_STEPS,
     MAX_RECOVERY_RETRIES,
     TODO_REMINDER_ROUNDS,
 )
@@ -33,12 +34,12 @@ from utils import assistant_message_dict, log, message_text
 rounds_since_todo = 0
 
 
-def agent_loop(messages: list):
+def agent_loop(messages: list, tracker):
     state = RecoveryState()
 
     global rounds_since_todo
 
-    while True:
+    for step in range(MAX_AGENT_STEPS):
 
         # consume cron job
         fired = consume_cron_queue()
@@ -58,7 +59,7 @@ def agent_loop(messages: list):
 
         system = get_system_prompt()
 
-        memories_content = load_memories(messages)
+        memories_content = load_memories(messages, tracker=tracker)
         if memories_content:
             system += "\n\n" + memories_content
             log.magenta(f"[🔖 Load memories]", memories_content)
@@ -81,7 +82,7 @@ def agent_loop(messages: list):
         messages[:] = micro_compact(messages)
 
         if estimate_size(messages) > CONTEXT_LIMIT:
-            messages[:] = compact_history(messages)
+            messages[:] = compact_history(messages, tracker=tracker)
 
         messages[:] = repair_message_chain(messages)
 
@@ -93,10 +94,11 @@ def agent_loop(messages: list):
                 ),
                 state,
             )
+            tracker.record(response, "main")
         except Exception as e:
             if is_prompt_too_long_error(e):
                 if not state.has_attempted_reactive_compact:
-                    messages[:] = reactive_compact(messages)
+                    messages[:] = reactive_compact(messages, tracker=tracker)
                     state.has_attempted_reactive_compact = True
                     continue
                 log.error("[Already try reactive compact, still too long]")
@@ -147,8 +149,8 @@ def agent_loop(messages: list):
         messages.append(assistant_message_dict(assistant))
         rounds_since_todo += 1
         if not assistant.tool_calls:
-            extract_memories(pre_compress)
-            consolidate_memories()
+            extract_memories(pre_compress, tracker=tracker)
+            consolidate_memories(tracker=tracker)
             force = trigger_hooks("Stop", messages)
             if force:
                 messages.append({"role": "user", "content": force})
@@ -159,7 +161,7 @@ def agent_loop(messages: list):
             args = json.loads(tool_call.function.arguments or "{}")
 
             if name == "compact":
-                messages[:] = compact_history(messages)
+                messages[:] = compact_history(messages, tracker=tracker)
                 break
 
             blocked = trigger_hooks("PreToolUse", name, args)
@@ -184,8 +186,18 @@ def agent_loop(messages: list):
                     f"result will be delivered via task notification when completed"
                 )
             else:
-                output = execute_tool(name, args)
+                output = execute_tool(name, args, tracker=tracker)
             trigger_hooks("PostToolUse", name, args, output)
             messages.append(
                 {"role": "tool", "tool_call_id": tool_call.id, "content": output}
             )
+
+    messages.append(
+        {
+            "role": "assistant",
+            "content": (
+                f"[Budget exhausted] Reached the maximum of "
+                f"{MAX_AGENT_STEPS} agent steps for this run."
+            ),
+        }
+    )

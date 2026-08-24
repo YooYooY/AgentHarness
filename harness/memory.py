@@ -4,11 +4,19 @@ import time
 from config import (
     CONSOLIDATE_THRESHOLD,
     MEMORY_DIR,
+    MEMORY_EXTRACT_MAX_TOKENS,
     MEMORY_INDEX,
     MODEL_ID,
     TEXT_ENCODING,
 )
-from utils import llm_text, message_text, parse_frontmatter, log, read_text, with_loading
+from utils import (
+    llm_text,
+    message_text,
+    parse_frontmatter,
+    log,
+    read_text,
+    with_loading,
+)
 from config import client
 
 
@@ -32,7 +40,7 @@ def list_memory_files():
 
 
 @with_loading("✍️ Select relevent memories...")
-def select_relevant_memories(messages, max_items=5):
+def select_relevant_memories(messages, tracker, max_items=5):
     files = list_memory_files()
     if not files:
         return []
@@ -65,6 +73,7 @@ def select_relevant_memories(messages, max_items=5):
             messages=[{"role": "user", "content": prompt}],
             max_tokens=200,
         )
+        tracker.record(response, "memory_select")
         text = llm_text(response)
         match = re.search(r"\[.*\]", text, re.DOTALL)
         if match:
@@ -98,8 +107,8 @@ def read_memory_file(filename):
     return read_text(path)
 
 
-def load_memories(messages: list):
-    selected_files = select_relevant_memories(messages)
+def load_memories(messages: list, tracker):
+    selected_files = select_relevant_memories(messages, tracker)
     if not selected_files:
         return ""
     parts = ["<relevant_memories>"]
@@ -139,7 +148,7 @@ def write_memory_file(name, mem_type, description, body):
 
 
 @with_loading("🐾 extract memory...")
-def extract_memories(messages: list):
+def extract_memories(messages: list, tracker):
     dialogue_parts = []
     for msg in messages[-10:]:
         role = msg.get("role", "?")
@@ -165,8 +174,11 @@ def extract_memories(messages: list):
 
     try:
         response = client.chat.completions.create(
-            model=MODEL_ID, messages=[{"role": "user", "content": prompt}]
+            model=MODEL_ID,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=MEMORY_EXTRACT_MAX_TOKENS,
         )
+        tracker.record(response, "memory_extract")
         text = llm_text(response)
         match = re.search(r"\[.*\]", text, re.DOTALL)
         if not match:
@@ -192,7 +204,7 @@ def extract_memories(messages: list):
 
 
 @with_loading("💼 consolidate memory...")
-def consolidate_memories():
+def consolidate_memories(tracker):
     files = list_memory_files()
     if len(files) < CONSOLIDATE_THRESHOLD:
         return
@@ -213,6 +225,7 @@ def consolidate_memories():
         response = client.chat.completions.create(
             model=MODEL_ID, messages=[{"role": "user", "content": prompt}]
         )
+        tracker.record(response, "memory_consolidate")
         text = llm_text(response)
         match = re.search(r"\[.*\]", text, re.DOTALL)
         if not match:

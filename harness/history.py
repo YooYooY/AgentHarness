@@ -153,7 +153,7 @@ def write_transcript(messages: list):
 
 
 @with_loading("📜 summarize history...")
-def summarize_history(messages: list):
+def summarize_history(messages: list, tracker):
     conversation = json.dumps(messages, default=str, ensure_ascii=False)[:80000]
     prompt = (
         "Summarize the following Agent dialogue to continue the work\n"
@@ -170,19 +170,20 @@ def summarize_history(messages: list):
         messages=[{"role": "user", "content": prompt}],
         max_tokens=DEFAULT_MAX_TOKENS,
     )
+    tracker.record(response, "history_summary")
     return (response.choices[0].message.content or "").strip() or "(empty summarize)"
 
 
-def compact_history(messages: list):
+def compact_history(messages: list, tracker):
     transcript_path = write_transcript(messages)
     log.magenta(f"[🍔 HISTORY] compact_history: f{transcript_path}")
-    summary = summarize_history(messages)
+    summary = summarize_history(messages, tracker)
     return [{"role": "user", "content": f"[Compressed]\n\n {summary}"}]
 
 
-def reactive_compact(messages: list):
+def reactive_compact(messages: list, tracker):
     write_transcript(messages)
-    summary = summarize_history(messages)
+    summary = summarize_history(messages, tracker)
     log.magenta(f"[🍔 HISTORY] reactive compact")
     return repair_message_chain(
         [

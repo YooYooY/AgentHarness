@@ -4,12 +4,12 @@ from hooks import trigger_hooks
 from tools.handlers import TOOL_HANDLERS
 from utils import log, with_loading
 from prompt import SUB_SYSTEM
-from config import client, MODEL_ID, DEFAULT_MAX_TOKENS
+from config import MAX_SUBAGENT_STEPS, SUBAGENT_MAX_TOKENS, client, MODEL_ID
 from tools.schema import BASE_TOOLS
 from utils import assistant_message_dict, extract_text
 
 
-def execute_tool(name: str, args: dict) -> str:
+def execute_tool(name: str, args: dict, tracker=None) -> str:
     handler = TOOL_HANDLERS.get(name)
     if not handler:
         return f"Unknown tool {name}"
@@ -19,6 +19,8 @@ def execute_tool(name: str, args: dict) -> str:
         # only pass args the handler actually accepts, so harness-control
         # kwargs (e.g. run_in_background) never leak into the handler
         valid = {k: v for k, v in args.items() if k in sig.parameters}
+        if "tracker" in sig.parameters:
+            valid["tracker"] = tracker
         bound = sig.bind(**valid)
     except TypeError as e:
         return log.error(f"Invalid arguments: {e}")
@@ -27,16 +29,18 @@ def execute_tool(name: str, args: dict) -> str:
 
 
 @with_loading("👾 spawn Subagent...")
-def run_spawn_subagent(description: str):
+def run_spawn_subagent(description: str, tracker=None):
     log.info("] 👾 SubAgent start")
     messages = [{"role": "user", "content": description}]
-    for _ in range(30):
+    for _ in range(MAX_SUBAGENT_STEPS):
         response = client.chat.completions.create(
             model=MODEL_ID,
             messages=[{"role": "system", "content": SUB_SYSTEM}, *messages],
             tools=BASE_TOOLS,
-            max_tokens=DEFAULT_MAX_TOKENS,
+            max_tokens=SUBAGENT_MAX_TOKENS,
         )
+        if tracker:
+            tracker.record(response, "subagent")
         assistant = response.choices[0].message
         messages.append(assistant_message_dict(assistant))
         if not assistant.tool_calls:
@@ -71,7 +75,7 @@ def run_spawn_subagent(description: str):
             if msg.get("role") == "assistant":
                 result = extract_text(msg.get("content"))
                 if result:
-                    break;
+                    break
     log.info("] 👾 SubAgent Finished Task")
     return result
 
