@@ -217,3 +217,10 @@ temp/
 
 # pnpm
 pnpm-lock.yaml
+
+# job
+.memory/
+.tasks/
+.transcripts/
+.task_outputs/
+scheduled_tasks.json

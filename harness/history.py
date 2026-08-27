@@ -1,10 +1,12 @@
 import json
 import time
 from config import (
-    DEFAULT_MAX_TOKENS,
+    HISTORY_SUMMARY_INPUT_CHARS,
+    HISTORY_SUMMARY_MAX_TOKENS,
     KEEP_RECENT,
     MAX_BYTES,
     MAX_MESSAGE_LENGTH,
+    MAX_TOOL_RESULT_CHARS,
     MODEL_ID,
     PERSIST_THRESHOLD,
     TEXT_ENCODING,
@@ -12,11 +14,13 @@ from config import (
     TRANSCRIPTS_DIR,
     client,
 )
-from utils import log, with_loading
+from utils import log, with_loading, write_text
 
 
-def persist_large_output(tool_call_id: str, output: str):
-    if len(output) < PERSIST_THRESHOLD:
+def persist_large_output(
+    tool_call_id: str, output: str, max_threshold: int = PERSIST_THRESHOLD
+):
+    if len(output) <= max_threshold:
         return output
 
     TOOL_RESULT_DIR.mkdir(parents=True, exist_ok=True)
@@ -24,8 +28,12 @@ def persist_large_output(tool_call_id: str, output: str):
     path = TOOL_RESULT_DIR / f"{tool_call_id}.txt"
 
     if not path.exists():
-        path.write_text(output, encoding=TEXT_ENCODING)
-    return f"<persisted_output>\n full output path: {path} \npreview: \n {output[:PERSIST_THRESHOLD]}</persisted_output>"
+        write_text(path, output)
+    return f"<persisted_output>\n full output path: {path} \npreview: \n {output[:max_threshold]}</persisted_output>"
+
+
+def snip_tool_result(tool_id, output: str):
+    return persist_large_output(tool_id, output, MAX_TOOL_RESULT_CHARS)
 
 
 def tool_result_budget(messages: list, max_bytes: int = MAX_BYTES):
@@ -152,9 +160,24 @@ def write_transcript(messages: list):
     return path
 
 
+def summary_input(messages: list) -> str:
+    conversation = json.dumps(messages, default=str, ensure_ascii=False)
+
+    if len(conversation) <= HISTORY_SUMMARY_INPUT_CHARS:
+        return conversation
+
+    head_chars = 4_000
+    tail_chars = HISTORY_SUMMARY_INPUT_CHARS - head_chars
+    return (
+        conversation[:head_chars]
+        + "\n...[old history omitted locally]... \n"
+        + conversation[-tail_chars:]
+    )
+
+
 @with_loading("📜 summarize history...")
 def summarize_history(messages: list, tracker):
-    conversation = json.dumps(messages, default=str, ensure_ascii=False)[:80000]
+    conversation = summary_input(messages)
     prompt = (
         "Summarize the following Agent dialogue to continue the work\n"
         "Retain:\n"
@@ -168,7 +191,7 @@ def summarize_history(messages: list, tracker):
     response = client.chat.completions.create(
         model=MODEL_ID,
         messages=[{"role": "user", "content": prompt}],
-        max_tokens=DEFAULT_MAX_TOKENS,
+        max_tokens=HISTORY_SUMMARY_MAX_TOKENS,
     )
     tracker.record(response, "history_summary")
     return (response.choices[0].message.content or "").strip() or "(empty summarize)"

@@ -28,6 +28,7 @@ from history import (
     reactive_compact,
     repair_message_chain,
     snip_compact,
+    snip_tool_result,
     tool_result_budget,
 )
 from hooks import trigger_hooks
@@ -70,8 +71,9 @@ def agent_loop(messages: list, tracker):
             log.green(f"[Inject]: {len(bg_notification)} background result in messages")
 
         todo_remainder = todo_update_reminder(rounds_since_todo, TODO_REMINDER_ROUNDS)
+        system_for_round = system
         if todo_remainder:
-            system += "\n\n" + todo_remainder
+            system_for_round += "\n\n" + todo_remainder
             log.info(
                 f"💡 [TODO Reminder]: {rounds_since_todo} consecutive rounds not update."
             )
@@ -95,7 +97,7 @@ def agent_loop(messages: list, tracker):
             # response = call_llm(system, messages, max_tokens, model)
             response = with_retry(
                 lambda: call_llm(
-                    system, messages, state.max_tokens, state.current_model
+                    system_for_round, messages, state.max_tokens, state.current_model
                 ),
                 state,
             )
@@ -156,7 +158,7 @@ def agent_loop(messages: list, tracker):
         if not assistant.tool_calls:
             if should_extract_memories(pre_compress):
                 extract_memories(pre_compress, tracker=tracker)
-            consolidate_memories(tracker=tracker)
+                consolidate_memories(tracker=tracker)
             force = trigger_hooks("Stop", messages)
             if force:
                 messages.append({"role": "user", "content": force})
@@ -193,6 +195,7 @@ def agent_loop(messages: list, tracker):
                 )
             else:
                 output = execute_tool(name, args, tracker=tracker)
+            output = snip_tool_result(tool_call.id, output)
             trigger_hooks("PostToolUse", name, args, output)
             messages.append(
                 {"role": "tool", "tool_call_id": tool_call.id, "content": output}

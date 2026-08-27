@@ -104,7 +104,7 @@ def todo_update_reminder(rounds_since: int, threshold: int):
     ]
     for todo in CURRENT_TODOS:
         lines.append(f"- [{todo.get("status", "")}]: {todo.get('content', '')}")
-    return "\n".join("lines")
+    return "\n".join(lines)
 
 
 CURRENT_TODOS: list[dict] = []
