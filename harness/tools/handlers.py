@@ -119,7 +119,7 @@ def run_todo_write(todos: Todo) -> str:
     global CURRENT_TODOS
     for index, todo in enumerate(todos):
         if "content" not in todo or "status" not in todo:
-            return log.error(f"Error:{todo[index]} miss parameters content or")
+            return log.error(f"Error:{todo} miss parameters content or")
     CURRENT_TODOS = todos
     lines = ["\n Current Tasks"]
     for t in CURRENT_TODOS:
@@ -180,7 +180,7 @@ def run_schedule_cron(
     result = schedule_cron(cron, prompt, recurring, durable)
     if isinstance(result, str):
         return result
-    return f"Already run schedule cron {result.id}: {cron}-> {prompt}"
+    return f"Schedule cron job {result.id}: {cron}-> {prompt}"
 
 
 def run_list_crons():

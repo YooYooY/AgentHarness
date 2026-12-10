@@ -41,11 +41,10 @@ DESTRUCTIVE = [
 
 HOOKS = {"UserPromptSubmit": [], "PreToolUse": [], "PostToolUse": [], "Stop": []}
 
-alway_allow_writeandedit = False
-
+always_allow_write_and_edit = False
 
 def permission_hook(name: str, args: dict):
-    global alway_allow_writeandedit
+    global always_allow_write_and_edit
     if name == "bash":
         for pattern in DENY_LIST:
             if pattern in args.get("command", ""):
@@ -59,15 +58,15 @@ def permission_hook(name: str, args: dict):
                     return "Deny"
 
     if name in ("write_file", "edit_file"):
-        if alway_allow_writeandedit:
+        if always_allow_write_and_edit:
             return None
         path = args.get("path", "")
         if not (WORKDIR / path).resolve().is_relative_to(WORKDIR):
             log.warn("Writing outside workspace")
             log.warn(f"tool: {name}({args})")
-            choice = input("   Allow? [Y/N/Alway] ").strip().lower()
-            if choice == "Alway":
-                alway_allow_writeandedit = True
+            choice = input("   Allow? [Y/N/Always] ").strip().lower()
+            if choice == "always":
+                always_allow_write_and_edit = True
             if choice not in ("y", "yes"):
                 return "Denied: paths outside workspace are never allowed."
 

@@ -83,7 +83,9 @@ def collect_background_results():
     notifications = []
     for bg_id in ready_ids:
         with background_lock:
-            task = background_tasks[bg_id]
+            task = background_tasks.pop(bg_id, None)
+            if task is None:
+                continue
             output = background_results.pop(bg_id, "")
         summary = output[:500] if len(output) > 500 else output
         notifications.append(

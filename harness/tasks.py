@@ -100,7 +100,7 @@ def complete_task(task_id):
     msg = f"complete {task_id} {task.subject}"
     if unblocked:
         msg += f"\n unblocked: {','.join(unblocked)}"
-        print(f"\n unblocked: {','.join(unblocked)}")
+        log.info(msg)
     return msg
 
 

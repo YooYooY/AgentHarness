@@ -77,6 +77,7 @@ def with_retry(fn, state: RecoveryState):
     for attempt in range(MAX_RETRIES):
         try:
             result = fn()
+            state.consecutive_529 = 0
             return result
         except Exception as e:
             if _is_rate_limit_error(e):
@@ -93,8 +94,8 @@ def with_retry(fn, state: RecoveryState):
                         state.current_model = FALLBACK_MODEL_ID
                         log.info(f"Replace to backup model: {FALLBACK_MODEL_ID}")
                     else:
-                        state.consecutive_529 = 0
                         log.info("Empty backup model, please retry")
+                    state.consecutive_529 = 0
             delay = retry_delay(attempt)
             time.sleep(delay)
             continue

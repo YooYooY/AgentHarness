@@ -143,7 +143,7 @@ def micro_compact(messages: list):
         content = str(msg.get("content", ""))
         if len(content) > 1000:
             log.magenta("[🍔 HISTORY] micro_compact")
-            msg["content"] = "[Eearlier tool result compacted. Re-run if needed.]"
+            msg["content"] = "[Earlier tool result compacted. Re-run if needed.]"
     return messages
 
 

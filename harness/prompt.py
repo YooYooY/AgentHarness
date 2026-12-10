@@ -12,9 +12,9 @@ PROMPT_SECTIONS = {
         "to delegate that subtask. "
         "All destructive actions require user approval. "
         "If a file tool rejects your request, do not bypass it using other methods "
-        "such as bash, Python, or Node.js."
-        "When the context is too long, you can use the compact tool."
-        "Bash supports the `run_in_background` parameter to run time-consuming commands in the background"
+        "such as bash, Python, or Node.js. "
+        "When the context is too long, you can use the compact tool. "
+        "Bash supports the `run_in_background` parameter to run time-consuming commands in the background "
         "Scheduled tasks can be performed using schedule_cron/list_crons/cancel-cron"
     ),
     "workspace": f"workspace: {WORKDIR}",

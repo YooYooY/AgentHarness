@@ -54,14 +54,16 @@ def cron_validate(cron_expr: str):
     return None
 
 
-def _cron_field_match(field: str, value: int):
+def _cron_field_match(field: str, value: int, field_min: int):
     if field == "*":
         return True
     if field.startswith("*/"):
         step = int(field[2:])
-        return step > 0 and value % step == 0
+        return step > 0 and (value - field_min) % step == 0
     if "," in field:
-        return any(_cron_field_match(f.strip(), value) for f in field.split(","))
+        return any(
+            _cron_field_match(f.strip(), value, field_min) for f in field.split(",")
+        )
     if "-" in field:
         low, high = field.split("-", 1)
         return int(low) <= value <= int(high)
@@ -74,11 +76,11 @@ def cron_matchs(cron_expr: str, dt: datetime):
         return False
     minute_field, hour_field, day_field, month_field, week_field = fields
     day_of_week_val = (dt.weekday() + 1) % 7
-    minute_match = _cron_field_match(minute_field, dt.minute)
-    hour_match = _cron_field_match(hour_field, dt.hour)
-    day_match = _cron_field_match(day_field, dt.day)
-    month_match = _cron_field_match(month_field, dt.month)
-    week_match = _cron_field_match(week_field, day_of_week_val)
+    minute_match = _cron_field_match(minute_field, dt.minute, 0)
+    hour_match = _cron_field_match(hour_field, dt.hour, 0)
+    day_match = _cron_field_match(day_field, dt.day, 1)
+    month_match = _cron_field_match(month_field, dt.month, 1)
+    week_match = _cron_field_match(week_field, day_of_week_val, 0)
     if not (minute_match and hour_match and month_match):
         return False
     day_unconstrained = day_field == "*"
