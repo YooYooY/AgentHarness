@@ -1,6 +1,5 @@
 import json
 
-from rich import print_json
 from cli import print_tool_call
 from config import DEFAULT_MAX_TOKENS, MODEL_ID
 from llm import call_llm
@@ -42,7 +41,7 @@ def agent_loop(messages: list, max_iterations: int = MAX_ITERATIONS):
                 args = json.loads(tool_call.function.arguments or "{}")
                 if not isinstance(args, dict):
                     raise ValueError("Tool arguments must be a JSON object.")
-            except json.JSONDecodeError as exc:
+            except (json.JSONDecodeError, ValueError) as exc:
                 output = f"Error: Invalid JSON arguments: {exc}"
             else:
                 print_tool_call(name, args)

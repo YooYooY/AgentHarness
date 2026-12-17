@@ -12,4 +12,4 @@ def execute_tool(name: str, args: dict) -> str:
     try:
         return handler(**valid)
     except Exception as exc:
-        return f"Error: Tool '{name}' failed"
+        return f"Error: Tool '{name}' failed: {exc}"
