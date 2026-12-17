@@ -15,6 +15,6 @@ api_key = os.environ.get("OPENAI_API_KEY")
 base_url = os.environ.get("OPENAI_BASE_URL")
 
 if not api_key:
-    raise ValueError("Empty OPENAI_API_KEY. please setting env in `.env`")
+    raise ValueError("Missing OPENAI_API_KEY. Please configure it in .env")
 
 client = OpenAI(api_key=api_key, base_url=base_url)
